@@ -6,6 +6,8 @@ This repository holds my **Session 1 assignment for EAG V4** (Extensive Agentic 
 
 > Most tab managers sort tabs by website. This one sorts them by **intent**.
 
+▶️ **[Watch the 1-minute animated explainer](docs/how-it-works.mp4)** · 🎬 **[Demo guide and 2-minute script](docs/DEMO_GUIDE.md)**
+
 ---
 
 ## What it does
