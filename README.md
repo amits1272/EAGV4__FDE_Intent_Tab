@@ -95,6 +95,12 @@ options.js
 
 ---
 
+## Setting up on a new machine
+
+See [NEW_LAPTOP_SETUP.md](NEW_LAPTOP_SETUP.md) for the full install checklist (Git, VS Code, Node, Claude Code, folders, extension).
+
+---
+
 ## Roadmap
 
 - Run fully on-device with Chrome's built-in Gemini Nano (Prompt API), so no data leaves the browser.
