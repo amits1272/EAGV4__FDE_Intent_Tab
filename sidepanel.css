@@ -8,7 +8,7 @@ button { font: inherit; border: 1px solid var(--line); background: #f6f8fa; bord
 button.primary { background: var(--accent); border-color: var(--accent); color: #fff; padding: 7px 14px; }
 button:disabled { opacity: .6; cursor: default; }
 .small { font-size: 12px; margin-left: 8px; color: var(--muted); }
-.log { margin: 0; padding-left: 18px; color: var(--muted); font: 12px/1.5 ui-monospace, monospace; max-height: 140px; overflow: auto; }
+.log { margin: 0; padding-left: 26px; color: var(--muted); font: 12px/1.5 ui-monospace, monospace; max-height: 140px; overflow: auto; }
 .log .err { color: #cf222e; }
 .card { border: 1px solid var(--line); border-radius: 8px; padding: 10px; margin-bottom: 8px; }
 .card h3 { font-size: 15px; margin: 0 0 4px; }
