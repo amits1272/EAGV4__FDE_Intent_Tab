@@ -6,6 +6,8 @@ import { toolDeclarations, toolImpls } from "./tools.js";
 
 const API_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
 const MAX_STEPS = 8;
+const MAX_ATTEMPTS = 3;
+const CALL_TIMEOUT_MS = 45000;
 
 const SYSTEM_PROMPT = `You are Tab Intent Agent, a browser assistant.
 Your job: figure out what the user is trying to get done from their open tabs.
@@ -28,7 +30,7 @@ export async function runAgent({ apiKey, model, onLog }) {
   const contents = [{ role: "user", parts: [{ text: "Organize my open tabs into missions." }] }];
 
   for (let step = 1; step <= MAX_STEPS; step++) {
-    const response = await callGemini({ apiKey, model, contents });
+    const response = await callGemini({ apiKey, model, contents, log });
     const content = response?.candidates?.[0]?.content;
     if (!content?.parts?.length) throw new Error("The model returned an empty answer.");
     contents.push(content);
@@ -64,23 +66,47 @@ export async function runAgent({ apiKey, model, onLog }) {
   throw new Error(`Agent stopped after ${MAX_STEPS} steps without reporting.`);
 }
 
-async function callGemini({ apiKey, model, contents }) {
-  const res = await fetch(`${API_BASE}/${encodeURIComponent(model)}:generateContent`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-      contents,
-      tools: [{ functionDeclarations: toolDeclarations }],
-      generationConfig: { temperature: 0.2 },
-    }),
+async function callGemini({ apiKey, model, contents, log = () => {} }) {
+  const body = JSON.stringify({
+    systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+    contents,
+    tools: [{ functionDeclarations: toolDeclarations }],
+    generationConfig: { temperature: 0.2 },
   });
-  if (!res.ok) {
-    const body = await res.text();
-    throw new Error(`Gemini API ${res.status}: ${body.slice(0, 300)}`);
+
+  // Retry when Gemini is overloaded (429/503) or a call hangs.
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), CALL_TIMEOUT_MS);
+    try {
+      const res = await fetch(`${API_BASE}/${encodeURIComponent(model)}:generateContent`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+        body,
+        signal: controller.signal,
+      });
+      if (res.ok) return res.json();
+      const text = await res.text();
+      if ((res.status === 429 || res.status === 503) && attempt < MAX_ATTEMPTS) {
+        log(`Gemini busy (${res.status}), retrying (${attempt}/${MAX_ATTEMPTS - 1})...`);
+        await sleep(2000 * attempt);
+        continue;
+      }
+      throw new Error(`Gemini API ${res.status}: ${text.slice(0, 300)}`);
+    } catch (err) {
+      if (err.name === "AbortError" && attempt < MAX_ATTEMPTS) {
+        log(`Gemini took over ${CALL_TIMEOUT_MS / 1000}s, retrying (${attempt}/${MAX_ATTEMPTS - 1})...`);
+        continue;
+      }
+      if (err.name === "AbortError") throw new Error("Gemini did not answer in time. Try again in a minute.");
+      throw err;
+    } finally {
+      clearTimeout(timer);
+    }
   }
-  return res.json();
 }
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function summarizeArgs(args) {
   if (!args) return "";

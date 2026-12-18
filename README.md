@@ -89,7 +89,7 @@ options.js
    ```
 3. In Chrome, open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked**, and pick the cloned folder.
 4. Right-click the extension icon, choose **Options**, paste your API key and click **Save**.
-   The model defaults to `gemini-2.5-flash`. Any Gemini model with function calling works.
+   The model defaults to `gemini-flash-latest` (an alias Google keeps pointing at the current Flash model). Any Gemini model with function calling works.
 5. Open tabs for two or three different tasks, click the extension icon, and press **Find my missions**.
    Watch the **Agent log** to see each tool call the model makes.
 
