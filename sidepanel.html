@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Tab Intent Agent</title>
+  <link rel="stylesheet" href="sidepanel.css" />
+</head>
+<body>
+  <header>
+    <h1>Tab Intent Agent</h1>
+    <p class="sub">Groups your tabs by goal and suggests what to do next.</p>
+    <button id="run" class="primary">Find my missions</button>
+    <a href="#" id="openOptions" class="small">Settings</a>
+  </header>
+
+  <section>
+    <h2>Agent log</h2>
+    <ol id="log" class="log"></ol>
+  </section>
+
+  <section>
+    <h2>Current missions</h2>
+    <div id="missions"><p class="empty">Run the agent to see your missions.</p></div>
+  </section>
+
+  <section>
+    <h2>Saved missions</h2>
+    <div id="saved"><p class="empty">Nothing saved yet.</p></div>
+  </section>
+
+  <script type="module" src="sidepanel.js"></script>
+</body>
+</html>

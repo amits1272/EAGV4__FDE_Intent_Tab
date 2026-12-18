@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "Tab Intent Agent",
+  "version": "0.1.0",
+  "description": "An AI agent that groups your open tabs by what you're trying to do, suggests a next step for each goal, and saves them as resumable missions.",
+  "permissions": ["tabs", "tabGroups", "storage", "sidePanel"],
+  "host_permissions": ["https://generativelanguage.googleapis.com/*"],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
+  "action": {
+    "default_title": "Open Tab Intent Agent"
+  },
+  "options_page": "options.html"
+}

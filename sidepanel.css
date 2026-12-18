@@ -1,0 +1,20 @@
+:root { --fg: #1f2328; --muted: #656d76; --line: #d0d7de; --accent: #2f6feb; }
+* { box-sizing: border-box; }
+body { font: 14px/1.45 system-ui, sans-serif; color: var(--fg); margin: 0; padding: 14px; }
+h1 { font-size: 18px; margin: 0; }
+h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 18px 0 8px; }
+.sub { color: var(--muted); margin: 2px 0 10px; }
+button { font: inherit; border: 1px solid var(--line); background: #f6f8fa; border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; padding: 7px 14px; }
+button:disabled { opacity: .6; cursor: default; }
+.small { font-size: 12px; margin-left: 8px; color: var(--muted); }
+.log { margin: 0; padding-left: 18px; color: var(--muted); font: 12px/1.5 ui-monospace, monospace; max-height: 140px; overflow: auto; }
+.log .err { color: #cf222e; }
+.card { border: 1px solid var(--line); border-radius: 8px; padding: 10px; margin-bottom: 8px; }
+.card h3 { font-size: 15px; margin: 0 0 4px; }
+.card .status { color: var(--muted); margin: 0 0 4px; }
+.card .next { margin: 0 0 8px; }
+.card .next::before { content: "Next: "; font-weight: 600; }
+.card ul { margin: 0 0 8px; padding-left: 18px; font-size: 12px; color: var(--muted); }
+.card .row { display: flex; gap: 6px; }
+.empty { color: var(--muted); }
