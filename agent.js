@@ -7,7 +7,7 @@ import { toolDeclarations, toolImpls } from "./tools.js";
 const API_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
 const MAX_STEPS = 8;
 const MAX_ATTEMPTS = 3;
-const CALL_TIMEOUT_MS = 45000;
+const CALL_TIMEOUT_MS = 90000;
 
 const SYSTEM_PROMPT = `You are Tab Intent Agent, a browser assistant.
 Your job: figure out what the user is trying to get done from their open tabs.

@@ -2,7 +2,7 @@ import { runAgent } from "./agent.js";
 import { listSaved, saveAndClose, restore, forget } from "./missions.js";
 
 const $ = (id) => document.getElementById(id);
-const DEFAULT_MODEL = "gemini-flash-latest";
+const DEFAULT_MODEL = "gemini-3.5-flash-lite";
 
 $("openOptions").addEventListener("click", (e) => {
   e.preventDefault();
