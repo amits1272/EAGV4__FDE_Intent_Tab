@@ -70,7 +70,10 @@ Side panel shows mission cards (name, status, next step, tabs)
 ```
 manifest.json    Manifest V3 (permissions: tabs, tabGroups, storage, sidePanel)
 background.js    Opens the side panel when the toolbar icon is clicked
-agent.js         Agent loop, system prompt, Gemini API call
+agent.js         Agent loop, system prompt, streaming Gemini call, validation + retry
+validate.js      Mission JSON schema validator
+eval.html/.js    Two-model eval page (results table)
+eval_tasks.js    Baseline task set with expected groupings
 tools.js         Tool declarations (for the LLM) and implementations (Chrome APIs)
 missions.js      Save / resume / forget missions in chrome.storage.local
 sidepanel.html   Side panel UI: run button, live agent log, mission cards
@@ -100,6 +103,19 @@ options.js
 ## Setting up on a new machine
 
 See [NEW_LAPTOP_SETUP.md](NEW_LAPTOP_SETUP.md) for the full install checklist (Git, VS Code, Node, Claude Code, folders, extension).
+
+---
+
+## Session 2: streaming, structured output and model eval
+
+| Requirement | Where |
+|---|---|
+| Connected to Gemini Flash | `agent.js`, default `gemini-3.5-flash-lite` (pick any model in Settings) |
+| **Streaming**: the reply appears while it arrives | `agent.js` calls `:streamGenerateContent?alt=sse` and parses the Server-Sent Events. The side panel's **Model (streaming)** box shows the model's reasoning word by word |
+| **JSON that follows a schema, validated every time** | The final answer is the `report_missions` JSON, whose schema is declared in `tools.js`. `validate.js` checks every reply: required fields, types, lengths, real tab ids, no tab in two missions, and every tab covered |
+| **Retry once with the error** | If validation fails, `agent.js` sends the exact problems back to the model and asks again, once. The log shows `✗ JSON invalid: …`, then `↻ Retrying…`, then `✓ JSON valid` |
+| **Baseline task set on two models** | `eval_tasks.js` holds 6 fixed tab scenarios with expected groupings. `eval.html` (the **Run eval** link in the side panel) runs them on two models with mocked tools and reports success, valid-JSON rate, latency, tokens and cost |
+| **Results table** | [RESULTS.md](RESULTS.md) |
 
 ---
 

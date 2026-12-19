@@ -14,18 +14,27 @@ $("run").addEventListener("click", async () => {
   btn.disabled = true;
   btn.textContent = "Thinking...";
   $("log").innerHTML = "";
+  const stream = $("stream");
+  stream.textContent = "";
+  const cursor = document.createElement("span");
+  cursor.className = "cursor";
+  stream.append(cursor);
   try {
     const { apiKey, model } = await chrome.storage.local.get(["apiKey", "model"]);
     const { missions } = await runAgent({
       apiKey,
       model: model || DEFAULT_MODEL,
       onLog: (line) => addLog(line),
-    });
-    addLog(`Done: ${missions.length} missions.`);
+      onText: (chunk) => {
+        cursor.before(document.createTextNode(chunk));
+        stream.scrollTop = stream.scrollHeight;
+      },
+    }).then((r) => { addLog(`Done: ${r.missions.length} missions in ${(r.metrics.latencyMs / 1000).toFixed(1)}s, ${r.metrics.inputTokens + r.metrics.outputTokens} tokens.`); return r; });
     await renderMissions(missions);
   } catch (err) {
     addLog(String(err.message || err), true);
   } finally {
+    cursor.remove();
     btn.disabled = false;
     btn.textContent = "Find my missions";
   }
@@ -34,7 +43,8 @@ $("run").addEventListener("click", async () => {
 function addLog(text, isError = false) {
   const li = document.createElement("li");
   li.textContent = text;
-  if (isError) li.className = "err";
+  if (isError || text.startsWith("✗")) li.className = "err";
+  else if (text.startsWith("✓")) li.className = "ok";
   $("log").appendChild(li);
   $("log").scrollTop = $("log").scrollHeight;
 }
