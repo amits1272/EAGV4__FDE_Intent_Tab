@@ -14,7 +14,7 @@ import { validateMissions } from "./validate.js";
 
 const API_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
 const MAX_STEPS = 8;
-const MAX_ATTEMPTS = 3;
+const MAX_ATTEMPTS = 4;
 const CALL_TIMEOUT_MS = 90000;
 const MAX_VALIDATION_RETRIES = 1;
 
@@ -127,8 +127,11 @@ async function callGeminiStream({ apiKey, model, contents, log, onText }) {
       if (!res.ok) {
         const errText = await res.text();
         if ((res.status === 429 || res.status === 503) && attempt < MAX_ATTEMPTS) {
-          log(`Gemini busy (${res.status}), retrying (${attempt}/${MAX_ATTEMPTS - 1})...`);
-          await sleep(2000 * attempt);
+          // Honor the server's RetryInfo.retryDelay (e.g. "23s") when present.
+          const m = errText.match(/"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"/);
+          const waitMs = m ? Math.min(65000, Math.ceil(parseFloat(m[1]) * 1000) + 1000) : (res.status === 429 ? 15000 : 2000) * attempt;
+          log(`Gemini ${res.status === 429 ? "rate limit" : "busy"} (${res.status}), waiting ${Math.round(waitMs / 1000)}s then retrying (${attempt}/${MAX_ATTEMPTS - 1})...`);
+          await sleep(waitMs);
           continue;
         }
         throw new Error(`Gemini API ${res.status}: ${errText.slice(0, 300)}`);

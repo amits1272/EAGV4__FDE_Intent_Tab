@@ -3,6 +3,8 @@ import { TASKS, pairAccuracy } from "./eval_tasks.js";
 
 const $ = (id) => document.getElementById(id);
 const SUCCESS_THRESHOLD = 0.9; // pairwise agreement with the expected grouping
+const PAUSE_MS = 8000; // pause between tasks to stay under free-tier rate limits
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let markdown = "";
 
 function mockTools(task) {
@@ -27,11 +29,12 @@ function progress(line) {
 
 async function runModel(apiKey, model, price) {
   const rows = [];
-  for (const task of TASKS) {
+  for (const [i, task] of TASKS.entries()) {
+    if (i > 0) await sleep(PAUSE_MS);
     progress(`[${model}] ${task.name}...`);
     const row = { task: task.name, model };
     try {
-      const { missions, metrics } = await runAgent({ apiKey, model, tools: mockTools(task) });
+      const { missions, metrics } = await runAgent({ apiKey, model, tools: mockTools(task), onLog: (l) => { if (/rate limit|busy|took over/.test(l)) progress(`[${model}]   ${l}`); } });
       Object.assign(row, metrics, { acc: pairAccuracy(task.expected, missions), missions });
     } catch (err) {
       Object.assign(row, err.metrics || {}, { acc: 0, error: String(err.message || err) });
@@ -92,7 +95,12 @@ $("run").addEventListener("click", async () => {
   ];
   $("run").disabled = true; $("progress").innerHTML = "";
   try {
-    const all = await Promise.all(prices.map((p) => runModel(apiKey, p.model, p)));
+    // One model at a time (not in parallel) to stay under free-tier rate limits.
+    const all = [];
+    for (const [i, p] of prices.entries()) {
+      if (i > 0) await sleep(PAUSE_MS);
+      all.push(await runModel(apiKey, p.model, p));
+    }
     render(all, prices);
     $("copy").disabled = $("download").disabled = false;
     progress("Done.");
