@@ -6,7 +6,7 @@ This repository holds my **Session 1 assignment for EAG V4** (Extensive Agentic 
 
 > Most tab managers sort tabs by website. This one sorts them by **intent**.
 
-▶️ **[Watch the 1-minute animated explainer](docs/how-it-works.mp4)** · 🎬 **[Demo guide and 2-minute script](docs/DEMO_GUIDE.md)**
+▶️ **[Animated explainer video](docs/how-it-works.mp4)** · 🧭 **[Interactive animated walkthrough (HTML)](docs/how-it-works.html)** · 🎬 **[Demo guide and 2-minute script](docs/DEMO_GUIDE.md)**
 
 ---
 
@@ -103,6 +103,37 @@ options.js
 ## Setting up on a new machine
 
 See [NEW_LAPTOP_SETUP.md](NEW_LAPTOP_SETUP.md) for the full install checklist (Git, VS Code, Node, Claude Code, folders, extension).
+
+---
+
+## Latest test results
+
+**Live eval on real Gemini, 18 Dec 2026, 6:05 PM CT.** Baseline task set, model `gemini-3.5-flash-lite`:
+
+| Task | Result | Grouping accuracy | Valid JSON (1st try) | Latency |
+|---|---|---|---|---|
+| Trip + coding bug + lecture | ✅ pass | 1.00 | yes | 2.7 s |
+| Same site, different goals (YouTube) | ✅ pass | 1.00 | yes | 2.8 s |
+| One goal across many sites | ✅ pass | 1.00 | yes | 1.8 s |
+| Work vs personal shopping | ⏳ rate-limited (429), re-run | | | |
+| Course study session | ⏳ rate-limited (429), re-run | | | |
+| Single tab | ⏳ rate-limited (429), re-run | | | |
+
+Every task that ran passed with perfect grouping on its first valid-JSON attempt, in under 3 seconds. The remaining tasks, and the second model, hit the free-tier per-minute quota because both models ran in parallel. The eval now runs them one at a time and honors Google's `retryDelay`. The full two-model table goes in **[RESULTS.md](RESULTS.md)** after a re-run.
+
+**Live side-panel tests on Amit's Chrome:**
+
+| Test | Result |
+|---|---|
+| **Session 2 build, real Gemini (6:19 PM CT)** | ✅ **Streaming**: the "Model (streaming)" box filled live with the model's reasoning ✅ **Schema**: `✓ JSON valid against the mission schema` on the first try ✅ 7 missions from the real window in **4.5 s, 7,326 tokens** |
+| Trip / pandas / lecture tabs | ✅ "Plan Delhi Trip" (Flights + Booking.com), "Pandas Merge Debugging" (docs + GitHub issue) |
+| Save & close, then Resume | ✅ 6 tabs → 4 → 6, regrouped under the mission name |
+| Retired default model (`gemini-2.5-flash`) | 🐞 found and fixed: default is now `gemini-3.5-flash-lite` |
+| Gemini overloaded (503) | 🐞 found and fixed: 90 s timeout + retries |
+
+**Automated tests (headless Chrome, mocked Gemini SSE):** streaming text shown live ✅, `thoughtSignature` preserved ✅, forced schema failure, then one retry with the exact error, then valid ✅, eval page end to end ✅.
+
+Full details: [TEST_REPORT.md](TEST_REPORT.md).
 
 ---
 

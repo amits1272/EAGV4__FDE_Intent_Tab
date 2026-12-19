@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Tab Intent Agent: how it works</title>
+<style>
+  :root { --bg:#0f121a; --panel:#181d28; --line:#343c4e; --fg:#eceff4; --muted:#949eb2;
+          --blue:#4084ff; --green:#2ebe78; --red:#f05a5a; --yellow:#f5be3c; --purple:#a06efa; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.5 system-ui, -apple-system, Segoe UI, sans-serif; }
+  header { text-align:center; padding:28px 16px 8px; }
+  h1 { margin:0; font-size:34px; } .sub { color:var(--muted); margin-top:4px; }
+  nav { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin:18px 0 6px; }
+  nav button { background:var(--panel); color:var(--fg); border:1px solid var(--line); border-radius:999px; padding:6px 14px; font:inherit; font-size:14px; cursor:pointer; }
+  nav button.on { background:var(--blue); border-color:var(--blue); }
+  .controls { text-align:center; margin-bottom:8px; }
+  .controls button { background:none; border:1px solid var(--line); color:var(--muted); border-radius:6px; padding:4px 12px; cursor:pointer; font:inherit; font-size:13px; }
+  .stage { max-width:980px; margin:0 auto; padding:10px 16px 40px; }
+  .scene { display:none; } .scene.on { display:block; animation:fade .5s ease; }
+  @keyframes fade { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
+  h2 { font-size:22px; margin:6px 0 4px; } .lead { color:var(--muted); margin:0 0 16px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:16px; }
+
+  /* scene 1: tabs */
+  .browser { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:12px; position:relative; height:220px; }
+  .dots span { display:inline-block; width:11px; height:11px; border-radius:50%; margin-right:6px; }
+  .tabs { position:relative; height:44px; margin-top:12px; }
+  .tab { position:absolute; top:0; width:150px; height:34px; background:#283042; border-radius:8px; font-size:12.5px; padding:8px 10px 0 26px;
+         white-space:nowrap; overflow:hidden; text-overflow:ellipsis; transition:left 1s cubic-bezier(.6,0,.3,1), outline-color .4s; outline:3px solid transparent; }
+  .tab::before { content:""; position:absolute; left:10px; top:13px; width:9px; height:9px; border-radius:50%; background:var(--c); }
+  .glabel { position:absolute; top:-18px; height:16px; border-radius:5px; font-size:11px; color:#0a0c12; padding:0 6px; opacity:0; transition:opacity .5s .9s; font-weight:600; }
+  .grouped .glabel { opacity:1; }
+  .bigmsg { text-align:center; margin-top:44px; font-size:22px; font-weight:600; }
+
+  /* scene 2: loop */
+  .loop { position:relative; height:330px; }
+  .node { position:absolute; width:230px; padding:14px; border-radius:14px; background:var(--panel); border:3px solid var(--c); text-align:center; transition:box-shadow .3s; }
+  .node b { display:block; font-size:18px; } .node small { color:var(--muted); }
+  .node.glow { box-shadow:0 0 0 6px color-mix(in srgb, var(--c) 35%, transparent); }
+  .packet { position:absolute; padding:4px 10px; border-radius:999px; font:12.5px ui-monospace, monospace; color:#0a0c12; background:var(--c); white-space:nowrap;
+            transition:left .9s ease-in-out, top .9s ease-in-out, opacity .3s; opacity:0; z-index:2; }
+  svg.wires { position:absolute; inset:0; width:100%; height:100%; }
+  .log { font:13px/1.6 ui-monospace, monospace; background:#0a0c12; border:1px solid var(--line); border-radius:10px; padding:10px 12px; min-height:120px; margin-top:12px; }
+  .log div { animation:fade .3s; } .ok { color:var(--green); } .bad { color:var(--red); } .warn { color:var(--yellow); }
+
+  /* scene 3: streaming */
+  .stream { font:15px/1.6 ui-monospace, monospace; min-height:120px; white-space:pre-wrap; }
+  .caret { display:inline-block; width:8px; height:17px; background:var(--blue); vertical-align:-3px; animation:blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity:0; } }
+  .vs { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  .vs h3 { margin:0 0 8px; font-size:15px; color:var(--muted); }
+
+  /* scene 4: validation */
+  pre.json { font:13px/1.5 ui-monospace, monospace; margin:0; white-space:pre-wrap; }
+  .hl-bad { background:rgba(240,90,90,.25); border-radius:4px; } .hl-good { background:rgba(46,190,120,.22); border-radius:4px; }
+  .steps { display:flex; gap:10px; margin:14px 0; flex-wrap:wrap; }
+  .step { flex:1; min-width:150px; padding:10px; border-radius:10px; border:2px solid var(--line); text-align:center; font-size:14px; opacity:.35; transition:all .4s; }
+  .step.on { opacity:1; border-color:var(--c); }
+
+  /* scene 5: results */
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { padding:8px 10px; border-bottom:1px solid var(--line); text-align:left; }
+  th { color:var(--muted); font-weight:600; }
+  .bar { height:10px; border-radius:5px; background:var(--green); width:0; transition:width 1.2s ease; }
+  .pill { display:inline-block; padding:1px 8px; border-radius:999px; font-size:12px; }
+  .p-pass { background:rgba(46,190,120,.2); color:var(--green); } .p-fail { background:rgba(240,90,90,.2); color:var(--red); } .p-wait { background:rgba(245,190,60,.18); color:var(--yellow); }
+  .note { color:var(--muted); font-size:13px; margin-top:10px; }
+  footer { text-align:center; color:var(--muted); font-size:13px; padding-bottom:30px; }
+  a { color:var(--blue); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Tab Intent Agent</h1>
+  <div class="sub">An LLM agent Chrome extension that sorts tabs by <b>intent</b>, not by website · EAG V4 Sessions 1 + 2</div>
+  <nav id="nav"></nav>
+  <div class="controls"><button id="replay">↻ Replay scene</button> <button id="auto">⏵ Auto-play all</button></div>
+</header>
+
+<div class="stage">
+
+  <section class="scene" data-title="1 · The problem">
+    <h2>The problem</h2>
+    <p class="lead">Five tabs, three different goals, all mixed up. Tab managers sort by website. The agent sorts by what you're trying to do.</p>
+    <div class="browser" id="browser">
+      <div class="dots"><span style="background:var(--red)"></span><span style="background:var(--yellow)"></span><span style="background:var(--green)"></span></div>
+      <div class="tabs" id="tabs"></div>
+      <div class="bigmsg" id="bigmsg">5 tabs · 3 goals · all mixed up</div>
+    </div>
+  </section>
+
+  <section class="scene" data-title="2 · Agent loop">
+    <h2>The agent loop</h2>
+    <p class="lead">The LLM never touches Chrome. It <b>asks for tools by name</b>. The extension runs them and sends the results back, until the model reports its answer.</p>
+    <div class="card loop" id="loop">
+      <svg class="wires"><line x1="255" y1="150" x2="610" y2="70" stroke="#343c4e" stroke-width="2"/><line x1="255" y1="170" x2="610" y2="250" stroke="#343c4e" stroke-width="2"/></svg>
+      <div class="node" id="nA" style="--c:var(--purple); left:20px; top:110px"><b>Agent loop</b><small>agent.js (your extension)</small></div>
+      <div class="node" id="nG" style="--c:var(--yellow); left:610px; top:20px"><b>Gemini (LLM)</b><small>decides what to do</small></div>
+      <div class="node" id="nC" style="--c:var(--blue); left:610px; top:210px"><b>Chrome tools</b><small>tools.js → tabs, groups</small></div>
+      <div class="packet" id="pk"></div>
+    </div>
+    <div class="log" id="log1"></div>
+  </section>
+
+  <section class="scene" data-title="3 · Streaming">
+    <h2>Session 2 · Streaming</h2>
+    <p class="lead">The extension calls <code>:streamGenerateContent?alt=sse</code>. Text arrives in small chunks (Server-Sent Events) and shows up immediately, instead of after the whole reply is done.</p>
+    <div class="vs">
+      <div class="card"><h3>Without streaming</h3><div class="stream" id="noStream"></div></div>
+      <div class="card"><h3>With streaming (what you see now)</h3><div class="stream" id="yesStream"></div></div>
+    </div>
+  </section>
+
+  <section class="scene" data-title="4 · JSON + retry">
+    <h2>Session 2 · Schema validation with one retry</h2>
+    <p class="lead">Every final answer must be JSON matching the mission schema. <code>validate.js</code> checks it. If it fails, the exact errors go back to the model, <b>once</b>.</p>
+    <div class="steps" id="vsteps">
+      <div class="step" style="--c:var(--yellow)">1 · Model replies</div>
+      <div class="step" style="--c:var(--red)">2 · Validate ✗</div>
+      <div class="step" style="--c:var(--purple)">3 · Retry with error</div>
+      <div class="step" style="--c:var(--green)">4 · Validate ✓</div>
+    </div>
+    <div class="card"><pre class="json" id="json"></pre></div>
+    <div class="log" id="log2"></div>
+  </section>
+
+  <section class="scene" data-title="5 · Results">
+    <h2>Session 2 · Baseline eval on two models</h2>
+    <p class="lead">6 fixed tab scenarios run through the real agent and real model, with mocked tools so no real tabs are touched.</p>
+    <div class="card">
+      <table id="res">
+        <tr><th>Task</th><th>gemini-3.5-flash-lite</th><th>Latency</th><th>gemini-3.5-flash</th></tr>
+      </table>
+      <div class="note" id="resnote"></div>
+    </div>
+  </section>
+
+  <section class="scene" data-title="6 · Guardrails">
+    <h2>Guardrails</h2>
+    <p class="lead">What keeps the agent safe and predictable.</p>
+    <div class="card" id="guards"></div>
+  </section>
+</div>
+
+<footer>Code: <a href="https://github.com/amits1272/EAGV4__FDE_Intent_Tab">github.com/amits1272/EAGV4__FDE_Intent_Tab</a> · Open this file in any browser.</footer>
+
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let runId = 0;
+const alive = (id) => id === runId;
+
+// ---------- Scene 1 ----------
+const TABS = [["Flights to New Delhi", "var(--blue)"], ["pandas.merge docs", "var(--red)"], ["New Delhi hotels", "var(--blue)"],
+              ["merge returns empty df", "var(--red)"], ["LLM agents lecture", "var(--green)"]];
+const ORDER = [0, 2, 1, 3, 4], GROUPS = [["Plan Delhi trip", "var(--blue)", [0, 2]], ["Fix pandas bug", "var(--red)", [1, 3]], ["Learning", "var(--green)", [4]]];
+async function scene1(id) {
+  const box = $("#tabs"); box.innerHTML = ""; $("#browser").classList.remove("grouped"); $("#bigmsg").textContent = "5 tabs · 3 goals · all mixed up";
+  const els = TABS.map(([t, c], i) => { const e = document.createElement("div"); e.className = "tab"; e.style.setProperty("--c", c); e.textContent = t; e.style.left = i * 160 + "px"; box.append(e); return e; });
+  await sleep(1800); if (!alive(id)) return;
+  $("#bigmsg").textContent = "Agent groups them by goal…";
+  let x = 0; const pos = {};
+  GROUPS.forEach(([name, c, idx]) => {
+    const l = document.createElement("div"); l.className = "glabel"; l.style.background = c; l.textContent = name; l.style.left = x + "px";
+    l.style.width = idx.length * 156 - 6 + "px"; box.append(l);
+    idx.forEach((i) => { pos[i] = x; x += 156; }); x += 18;
+  });
+  els.forEach((e, i) => { e.style.left = pos[i] + "px"; e.style.outlineColor = TABS[i][1]; });
+  $("#browser").classList.add("grouped");
+  await sleep(1600); if (alive(id)) $("#bigmsg").textContent = "✓ 3 missions, each with a next step";
+}
+
+// ---------- Scene 2 ----------
+const LOOP = [["A", "G", "prompt + 3 tools", "var(--purple)"], ["G", "A", "list_tabs()", "var(--yellow)", "Step 1: list_tabs()"],
+  ["A", "C", "chrome.tabs.query", "var(--blue)"], ["C", "A", "5 tabs", "var(--blue)"], ["A", "G", "here are the tabs", "var(--purple)"],
+  ["G", "A", "group_tabs() ×2", "var(--yellow)", 'Step 2: group_tabs("Plan Delhi trip") · group_tabs("Fix pandas bug")'],
+  ["A", "C", "chrome.tabs.group", "var(--blue)"], ["C", "A", "group ids", "var(--blue)"],
+  ["G", "A", "report_missions()", "var(--green)", "Step 3: report_missions(3 missions)"]];
+const XY = { A: [140, 150], G: [725, 60], C: [725, 250] };
+async function scene2(id) {
+  const pk = $("#pk"), log = $("#log1"); log.innerHTML = "";
+  for (const [f, t, label, c, line] of LOOP) {
+    if (!alive(id)) return;
+    pk.style.transition = "none"; pk.style.left = XY[f][0] - 40 + "px"; pk.style.top = XY[f][1] - 12 + "px";
+    pk.style.setProperty("--c", c); pk.textContent = label; pk.style.opacity = 1; pk.offsetHeight;
+    pk.style.transition = ""; pk.style.left = XY[t][0] - 40 + "px"; pk.style.top = XY[t][1] - 12 + "px";
+    await sleep(950); $("#n" + t).classList.add("glow"); setTimeout(() => $("#n" + t).classList.remove("glow"), 400);
+    if (line) { const d = document.createElement("div"); d.textContent = line; log.append(d); }
+    await sleep(350);
+  }
+  pk.style.opacity = 0;
+  const d = document.createElement("div"); d.className = "ok"; d.textContent = "✓ JSON valid against the mission schema · Done: 3 missions"; log.append(d);
+}
+
+// ---------- Scene 3 ----------
+const THOUGHT = "I will look at your open tabs first.\nThe flights and hotel tabs share a goal: a Delhi trip. Grouping them.\nThe pandas docs and the GitHub issue are one debugging task. Grouping them.\nReporting 3 missions with a next step for each.";
+async function scene3(id) {
+  const a = $("#noStream"), b = $("#yesStream"); a.innerHTML = '<span style="color:var(--muted)">waiting…</span>'; b.textContent = "";
+  const caret = document.createElement("span"); caret.className = "caret"; b.append(caret);
+  const words = THOUGHT.split(/(\s+)/);
+  for (const w of words) { if (!alive(id)) return; caret.before(document.createTextNode(w)); await sleep(w.includes("\n") ? 250 : 55); }
+  caret.remove(); await sleep(300); if (alive(id)) a.textContent = THOUGHT;
+}
+
+// ---------- Scene 4 ----------
+const BAD = `{
+  "missions": [
+    { "name": "Plan Delhi trip", "status": "Flights compared",
+      "next_step": "Book the hotel", "tab_ids": [1, 3] },
+    { "name": "Fix pandas bug", "status": "Reading docs",
+      "next_step": "Cast keys to int", "tab_ids": [2, 4] }
+  ]
+}`;
+const GOOD = BAD.replace(`"tab_ids": [2, 4] }\n  ]`, `"tab_ids": [2, 4] },\n    { "name": "Learning", "status": "Lecture half watched",\n      "next_step": "Finish at 34:10", "tab_ids": [5] }\n  ]`);
+async function scene4(id) {
+  const steps = [...$("#vsteps").children], json = $("#json"), log = $("#log2");
+  steps.forEach((s) => s.classList.remove("on")); log.innerHTML = ""; json.textContent = "";
+  const add = (cls, t) => { const d = document.createElement("div"); d.className = cls; d.textContent = t; log.append(d); };
+  steps[0].classList.add("on"); json.textContent = BAD; await sleep(1500); if (!alive(id)) return;
+  steps[1].classList.add("on"); json.innerHTML = BAD.replace("]\n}", '<span class="hl-bad">  ← tab 5 is missing</span>\n]\n}');
+  add("bad", "✗ JSON invalid: These tabs are in no mission: 5. Put every tab in exactly one mission."); await sleep(1700); if (!alive(id)) return;
+  steps[2].classList.add("on"); add("warn", "↻ Retrying once, sending the exact error back to the model"); await sleep(1500); if (!alive(id)) return;
+  steps[3].classList.add("on");
+  json.innerHTML = GOOD.replace(/(\{ "name": "Learning"[\s\S]*?\[5\] \})/, '<span class="hl-good">$1</span>');
+  add("ok", "✓ JSON valid against the mission schema");
+}
+
+// ---------- Scene 5 ----------
+// Real numbers from Amit's first live eval run (18 Dec 2026). Rows marked "rate limited"
+// hit the free-tier per-minute quota; the eval now runs models one at a time with pauses.
+const RESULTS = [
+  ["Trip + coding bug + lecture", "pass", 2.7], ["Same site, different goals (YouTube)", "pass", 2.8],
+  ["One goal across many sites", "pass", 1.8], ["Work vs personal shopping", "wait"], ["Course study session", "wait"], ["Single tab", "wait"]];
+async function scene5(id) {
+  const tbl = $("#res"); [...tbl.querySelectorAll("tr")].slice(1).forEach((r) => r.remove());
+  for (const [task, r, lat] of RESULTS) {
+    if (!alive(id)) return;
+    const tr = document.createElement("tr");
+    const pill = r === "pass" ? '<span class="pill p-pass">PASS · grouping 1.00</span>' : '<span class="pill p-wait">rate limited · re-run</span>';
+    tr.innerHTML = `<td>${task}</td><td>${pill}</td><td>${lat ? `<div class="bar" style="background:var(--blue)"></div> ${lat}s` : "–"}</td><td><span class="pill p-wait">pending re-run</span></td>`;
+    tbl.append(tr); await sleep(60); const bar = tr.querySelector(".bar"); if (bar) bar.style.width = Math.round(lat / 3 * 80) + "px";
+    await sleep(450);
+  }
+  $("#resnote").innerHTML = "Real numbers from the first live run. Every task that ran passed, with perfect grouping in under 3 s, on its first try at valid JSON. The rest hit the free-tier rate limit, which the eval now handles. Full table: <a href='../RESULTS.md'>RESULTS.md</a>.";
+}
+
+// ---------- Scene 6 ----------
+const GUARDS = [["No close tool", "The agent can read and group tabs, never close them. Only your click closes."], ["8-step cap", "The loop always ends."],
+  ["Schema + one retry", "Every reply validated; one retry with the exact error, then a clear failure."], ["Ids checked", "Invented tab ids are ignored."],
+  ["Rate-limit aware", "90 s timeout, honors Google's retryDelay on 429."], ["Private", "Only titles and URLs are sent. Your key stays in your browser."]];
+async function scene6(id) {
+  const box = $("#guards"); box.innerHTML = "";
+  for (const [h, s] of GUARDS) { if (!alive(id)) return;
+    const d = document.createElement("div"); d.style.cssText = "padding:10px 0;border-bottom:1px solid var(--line);animation:fade .4s";
+    d.innerHTML = `<b style="color:var(--green)">✓ ${h}</b><div style="color:var(--muted);font-size:14px">${s}</div>`; box.append(d); await sleep(450); }
+}
+
+// ---------- navigation ----------
+const SCENES = [scene1, scene2, scene3, scene4, scene5, scene6];
+const DUR = [5000, 13500, 7500, 8000, 4500, 3500];
+const els = [...document.querySelectorAll(".scene")];
+let cur = 0, autoplay = false;
+els.forEach((s, i) => { const b = document.createElement("button"); b.textContent = s.dataset.title; b.onclick = () => { autoplay = false; $("#auto").textContent = "⏵ Auto-play all"; show(i); }; $("#nav").append(b); });
+function show(i) {
+  cur = i; const id = ++runId;
+  els.forEach((s, j) => s.classList.toggle("on", j === i));
+  [...$("#nav").children].forEach((b, j) => b.classList.toggle("on", j === i));
+  SCENES[i](id).then(async () => { if (autoplay && alive(id)) { await sleep(1800); if (autoplay && alive(id) && cur < SCENES.length - 1) show(cur + 1); } });
+}
+$("#replay").onclick = () => show(cur);
+$("#auto").onclick = () => { autoplay = !autoplay; $("#auto").textContent = autoplay ? "⏸ Stop auto-play" : "⏵ Auto-play all"; if (autoplay) show(0); };
+autoplay = true; $("#auto").textContent = "⏸ Stop auto-play"; show(0);
+</script>
+</body>
+</html>
